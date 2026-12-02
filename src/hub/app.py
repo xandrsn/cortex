@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 
 from . import webaccounts
-from . import audio, avisos, bank, compra, datos, music, search, timers, tts, video_sites, weather, youtube
+from . import audio, avisos, bank, compra, datos, desk, music, search, timers, tts, video_sites, weather, youtube
 from .video import VideoPlayer
 from .webplayer import WebPlayer
 from .devices import Devices
@@ -2244,6 +2244,40 @@ async def spotify_command(body: dict):
         return {"error": str(e)}
     assistant.spawn(assistant._spotify_refresh(delay=0.4))
     return {"ok": True}
+
+
+# ---------- desk widgets (from Sidecar): news, GitHub, quick links, scripts ----------
+@app.get("/api/news")
+async def get_news(force: bool = False):
+    return await desk.news(force)
+
+
+@app.get("/api/github")
+async def get_github(force: bool = False):
+    return await desk.github(force)
+
+
+@app.get("/api/links")
+async def get_links():
+    return [{**l, "kind": desk.link_kind(l["target"])} for l in desk.links()]
+
+
+@app.post("/api/links/open")
+async def open_link(body: dict):
+    i = body.get("i")
+    err = desk.open_link(i) if isinstance(i, int) else "Link not found"
+    return {"ok": not err, "error": err}
+
+
+@app.get("/api/scripts")
+async def get_scripts():
+    return desk.scripts()
+
+
+@app.post("/api/scripts/run")
+async def run_script(body: dict):
+    i = body.get("i")
+    return await desk.run_script(i) if isinstance(i, int) else {"ok": False, "error": "Script not found"}
 
 
 @app.get("/api/layout")

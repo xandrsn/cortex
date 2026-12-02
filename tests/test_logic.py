@@ -120,3 +120,39 @@ def test_nearest_zone_picks_the_monitor_half_under_the_point():
     mons = [{"x": 0, "y": 0, "w": 1920, "h": 1080}]
     zones = build_zones(mons)
     assert nearest_zone_id(100, 500, zones) != nearest_zone_id(1800, 500, zones)
+
+
+# ---------- desk (news, links, scripts) ----------
+def test_parse_feed_rss_and_atom():
+    from hub import desk
+    rss = b"""<rss><channel>
+      <item><title>One &amp; two</title><link>https://a.example/1</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+        <description>&lt;p&gt;Hello&lt;/p&gt;</description></item>
+      <item><title>No link</title></item>
+      <item><title>Bad scheme</title><link>javascript:alert(1)</link></item>
+    </channel></rss>"""
+    items = desk.parse_feed(rss, "A")
+    assert [i["title"] for i in items] == ["One & two"]
+    assert items[0]["summary"] == "Hello" and items[0]["ts"] > 0
+    atom = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Post</title>
+      <link rel="alternate" href="https://b.example/p"/><updated>2026-12-01T10:00:00Z</updated></entry></feed>"""
+    assert desk.parse_feed(atom, "B")[0]["url"] == "https://b.example/p"
+
+
+def test_link_kind(tmp_path):
+    from hub import desk
+    assert desk.link_kind("https://x.example") == "url"
+    assert desk.link_kind(str(tmp_path)) == "folder"
+    assert desk.link_kind(r"\server\share") is None
+    assert desk.link_kind("C:/no/such/folder/xyz") is None
+    assert desk.link_kind("file:///C:/Windows/notepad.exe") is None
+
+
+def test_script_command():
+    from hub import desk
+    assert desk.script_command(r"C:\s\a.ps1", ["x"])[:2] == ["powershell", "-NoProfile"]
+    assert desk.script_command(r"C:\s\a.bat", ["ok"]) == ["cmd", "/c", r"C:\s\a.bat", "ok"]
+    with pytest.raises(ValueError):
+        desk.script_command(r"C:\s\a.bat", ["a & del *"])
+    with pytest.raises(ValueError):
+        desk.script_command(r"C:\s\a.exe", [])

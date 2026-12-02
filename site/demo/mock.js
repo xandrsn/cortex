@@ -2,7 +2,7 @@
 // Web demo: acts as the Cortex server inside the browser. The panel (/static/app.js) is the same one the program uses.
 // Everything is made up and stored only in this browser (localStorage); no account is ever signed in.
 
-const DEMO_WORKS = ["today", "tasks", "avisos", "timers", "compra", "gym", "meals", "betis"];   // the rest: concept only
+const DEMO_WORKS = ["today", "tasks", "avisos", "timers", "compra", "gym", "meals", "betis", "links"];   // the rest: concept only
 const DEMO_ONLY_APP = "Only in the Windows app: here you just see the idea.";
 const PHRASES = ["What do I have today?", "Set a timer for 5 minutes", "Add bread to the list", "What's the weather like?"];
 const EXAMPLES = "Try: “add milk to the list”, “timer for 5 minutes”, “add a task call the dentist”, “remind me in 2 minutes to drink water”, “what's the weather like?” or “dark mode”.";
@@ -82,9 +82,24 @@ const MAILS = [
   { id: "m5", account: "principal", from: "Hiking club", addr: "club@example.com", subject: "Sunday route: Grazalema loop, 14 km", ago: 70_000 },
 ];
 
+// invented headlines, sources and repos, so no real outlet or project is implied
+const NEWS = [["Small open models close the gap on coding benchmarks", "ML Digest", 25], ["A practical guide to evaluating agents", "Dev Notes", 70],
+  ["Why on-device speech recognition got so fast", "Signal & Noise", 180], ["Ten years of a home-automation hobby", "Weekend Hacker", 400],
+  ["New dataset for hand-gesture recognition", "Vision Weekly", 900], ["Show: a second-monitor dashboard in plain JavaScript", "Builders Forum", 1500],
+  ["How we cut our cloud bill in half", "Ops Journal", 2600]];
+const SCRIPT_KINDS = { ps1: "powershell", py: "python", bat: "cmd", cmd: "cmd" };
+const scriptKind = path => SCRIPT_KINDS[String(path).split(".").pop().toLowerCase()] || null;
+const linkKind = t => /^https?:\/\//i.test(t) ? "url" : /^[A-Za-z]:[\\/]/.test(t) ? "folder" : null;
+
 /** The "server". `emit` sends a message to the panel; `weather(place)` fetches the weather. No browser dependencies: it is tested with node. */
 function createDemo({ state, defaults, emit = () => {}, save = () => {}, clock = () => Date.now(), weather = async () => ({ ok: false }) }) {
   const S = state;
+  // sample desk cards, also for visitors whose saved demo predates them
+  S.settings.links ??= [{ label: "Project board", target: "https://example.com/board" }, { label: "Team docs", target: "https://example.com/docs" },
+    { label: "Downloads", target: "C:\\Users\\you\\Downloads" }];
+  S.settings.scripts ??= [{ name: "Back up photos", path: "C:\\scripts\\backup-photos.ps1" }, { name: "Clean temp files", path: "C:\\scripts\\clean-temp.bat" },
+    { name: "Daily report", path: "C:\\scripts\\report.py" }];
+  const runs = {};   // script runs: only for this visit
   const settings = () => ({ ...defaults, ...S.settings });
   const day = offset => new Date(clock() + offset * 864e5).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
   const changed = (type, extra) => { save(S); emit({ type, ...extra }); };
@@ -308,6 +323,39 @@ function createDemo({ state, defaults, emit = () => {}, save = () => {}, clock =
     "GET /api/web/accounts": () => ({ accounts: [] }),
     "POST /api/quiet": b => { S.settings.quiet_mode = !!b.on; changed("settings", { settings: settings() }); return { quiet: !!b.on }; },
     "GET /api/file": () => ({ ok: true, name: "demo", file: "demo.yaml", text: "# In the app you edit your files here (tasks, menu, gym…).\n" }),
+    "GET /api/news": () => ({ at: clock() / 1000, errors: [], items: NEWS.map(([title, source, mins], k) => ({
+      title, source, url: `https://example.com/news/${k + 1}`, ts: clock() / 1000 - mins * 60, summary: "A made-up headline for the web demo." })) }),
+    "GET /api/github": () => {
+      const when = mins => new Date(clock() - mins * 60e3).toISOString();
+      const pr = (title, repo, number, mins, draft = false) => ({ title, repo, number, updated: when(mins), draft, url: `https://example.com/${repo}/pull/${number}` });
+      return { connected: true, review: [pr("Add gesture paging to the panel", "you/home-panel", 42, 40)],
+        mine: [pr("Glass theme for the settings drawer", "you/home-panel", 45, 90, true), pr("Fix timer drift after sleep", "you/voice-assistant", 17, 300)],
+        notifications: [{ title: "Build failed on main", repo: "you/voice-assistant", kind: "CheckSuite", reason: "ci_activity", updated: when(15), url: "https://example.com/you/voice-assistant" },
+          { title: "Question about the RSS parser", repo: "you/home-panel", kind: "Issue", reason: "mention", updated: when(220), url: "https://example.com/you/home-panel" }] };
+    },
+    "GET /api/links": () => settings().links.map(l => ({ ...l, kind: linkKind(l.target) })),
+    "POST /api/links/open": b => {
+      const l = settings().links[b.i];
+      if (!l) return { ok: false, error: "Link not found" };
+      if (linkKind(l.target) !== "url") return { ok: false, error: "Opening folders only works in the Windows app." };
+      globalThis.open?.(l.target, "_blank", "noopener");
+      return { ok: true, error: null };
+    },
+    "GET /api/scripts": () => settings().scripts.map((s, i) => ({ i, name: s.name || String(s.path).split(/[\\/]/).pop().replace(/\.\w+$/, ""),
+      path: s.path, kind: scriptKind(s.path), run: runs[i] || null })),
+    "POST /api/scripts/run": b => {
+      const s = settings().scripts[b.i];
+      if (!s) return { ok: false, error: "Script not found" };
+      if (!scriptKind(s.path)) return { ok: false, error: "Only .ps1, .py, .bat and .cmd scripts can run" };
+      if (runs[b.i]?.state === "running") return { ok: false, error: "It is already running" };
+      runs[b.i] = { state: "running", code: null, output: "", at: clock() / 1000 };
+      setTimeout(() => { runs[b.i] = { state: "ok", code: 0, at: clock() / 1000,
+        output: `> ${s.path}
+This is the web demo, so nothing really ran.
+In the Windows app this box shows the script's real output.
+Done.` }; }, 1500);
+      return { ok: true };
+    },
     "GET /api/setup": () => ({ claude: { installed: true, logged: false }, spotify: { client_id: false, connected: false, redirect_uri: "http://127.0.0.1:8765/spotify/callback" },
       email: { connected: false }, whatsapp: { available: true, state: "off", qr: false } }),
   };

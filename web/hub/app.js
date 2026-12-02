@@ -15,7 +15,7 @@ const WIDGETS = {
   avisos: "Reminders", today: "Today", tasks: "Tasks", betis: "Betis",
   gym: "Gym", meals: "Meals", money: "Money", gestures: "Gestures", status: "Status",
   search: "Videos", timers: "Timers", compra: "Shopping", devices: "Devices", mail: "Mail",
-  whatsapp: "WhatsApp",
+  whatsapp: "WhatsApp", news: "News", github: "GitHub", links: "Links", scripts: "Scripts",
 };
 // icon and colour of each card (the colour tints the icon bubble and the background)
 const LOOK = {
@@ -24,7 +24,13 @@ const LOOK = {
   gestures: ["👋", "#a855f7"], status: ["🩺", "#64748b"],
   search: ["🎬", "#dc2626"], timers: ["⏱️", "#eab308"], compra: ["🛒", "#84cc16"], devices: ["🔊", "#6366f1"],
   mail: ["✉️", "#0284c7"], whatsapp: ["💬", "#16a34a"],
+  news: ["📰", "#f43f5e"], github: ["🐙", "#64748b"], links: ["🔗", "#0ea5e9"], scripts: ["⚡", "#f59e0b"],
 };
+// the smallest size each card still works at, [w, h] (Sidecar's minW/minH); the rest 2 × 2
+const MIN = { today: [2, 3], tasks: [3, 3], betis: [3, 2], mail: [3, 2], whatsapp: [3, 2], search: [3, 3],
+  gestures: [3, 2], news: [3, 3], github: [3, 2] };
+const minOf = id => MIN[id] || [2, 2];
+const MAX_PAGES = 10;   // the board has pages (dots under it), each its own 12 × 12
 
 const ROWS = 12;   // the dashboard is a fixed 12 × 12 board that always fits the screen
 
@@ -44,6 +50,11 @@ const DEFAULT_LAYOUT = [
   { id: "timers", x: 0, y: 12, w: 2, h: 3, hidden: true },
   { id: "gestures", x: 0, y: 12, w: 4, h: 3, hidden: true },
   { id: "status", x: 0, y: 12, w: 4, h: 3, hidden: true },
+  // page 2
+  { id: "news", page: 1, x: 0, y: 0, w: 5, h: 12 },
+  { id: "github", page: 1, x: 5, y: 0, w: 4, h: 7 },
+  { id: "scripts", page: 1, x: 5, y: 7, w: 4, h: 5 },
+  { id: "links", page: 1, x: 9, y: 0, w: 3, h: 12 },
 ];
 
 const GESTURES = {
@@ -65,11 +76,13 @@ const ACTIONS = {
   stop: "Cut off the assistant (stops everything)", quiet: "Silence the assistant (it keeps working)", ambient: "Idle mode", wake_toggle: "Pause/enable \"Cortex\"",
   new_chat: "New conversation", theme: "Toggle light/dark",
 };
-const ACCENTS = ["#1db954", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#0891b2", "#111827"];
+const ACCENTS = ["#0A84FF", "#30D158", "#0b8f55", "#5E5CE6", "#BF5AF2", "#FF375F", "#FF9F0A", "#40C8E0"];   // glass: Apple system colours (+ Betis green)
 
 let ws;
 let grid;
 let layout = [];
+let page = 0;         // the board page on screen
+let extraPages = 0;   // empty pages added while editing (dropped on "Done" if still empty)
 let streamingEl = null;
 let settings = {};
 let quitting = false;
@@ -82,11 +95,14 @@ function layoutFor(ids) {
   const items = structuredClone(DEFAULT_LAYOUT);
   const on = items.filter(w => Array.isArray(ids) && ids.includes(w.id));
   if (!on.length) return items;
-  const rows = Math.ceil(on.length / 4);   // up to 16 cards: 4 rows of 4
   for (const w of items) w.hidden = !on.includes(w);
-  for (let y = 0, i = 0; y < rows; y++) {
-    const n = Math.ceil((on.length - i) / (rows - y));
-    for (let x = 0; x < n; x++) Object.assign(on[i++], { x: x * 12 / n, y: y * 12 / rows, w: 12 / n, h: 12 / rows });
+  const pages = Math.ceil(on.length / 16), per = Math.ceil(on.length / pages);   // up to 16 cards a page: 4 rows of 4
+  for (let p = 0, i = 0; p < pages; p++) {
+    const count = Math.min(per, on.length - i), rows = Math.ceil(count / 4);
+    for (let y = 0, done = 0; y < rows; y++) {
+      const n = Math.ceil((count - done) / (rows - y));
+      for (let x = 0; x < n; x++, done++) Object.assign(on[i++], { page: p, x: x * 12 / n, y: y * 12 / rows, w: 12 / n, h: 12 / rows });
+    }
   }
   return items;
 }
@@ -100,7 +116,8 @@ async function loadLayout() {
     return layoutFor(chosen);
   }
   const known = new Set(saved.map(w => w.id));
-  for (const def of DEFAULT_LAYOUT) if (!known.has(def.id)) saved.push({ ...def, hidden: true });
+  // new cards that live on a page of their own arrive visible there; the rest arrive hidden
+  for (const def of DEFAULT_LAYOUT) if (!known.has(def.id)) saved.push({ ...def, hidden: !!def.hidden || !def.page });
   // missing sizes (old layouts) come from the defaults
   // "hidden" is always the saved value: otherwise cards hidden by default would be hidden again on reload
   return saved.filter(w => WIDGETS[w.id]).map(w => ({ ...DEFAULT_LAYOUT.find(d => d.id === w.id), ...w,
@@ -113,8 +130,10 @@ function makeItem(item) {
   el.className = "grid-stack-item";
   el.setAttribute("gs-id", item.id);
   for (const k of ["x", "y", "w", "h"]) el.setAttribute(`gs-${k}`, item[k]);
-  el.setAttribute("gs-min-w", 2);
-  el.setAttribute("gs-min-h", 2);
+  const [mw, mh] = minOf(item.id);
+  el.setAttribute("gs-min-w", mw);
+  el.setAttribute("gs-min-h", mh);
+  el.tabIndex = -1;   // focusable while editing: arrows move it, Shift+arrows resize it
   const content = document.createElement("div");
   content.className = "grid-stack-item-content";
   content.append(tpl.content.cloneNode(true));
@@ -223,10 +242,11 @@ async function buildGrid() {
   bindExpand();
   watchBattery();
   layout = await loadLayout();
+  page = Math.min(+localStorage.getItem("cortex.page") || 0, pageCount() - 1);
   const gridEl = $("#grid");
-  for (const item of layout) if (!item.hidden) gridEl.append(makeItem(item));
+  for (const item of onPage()) gridEl.append(makeItem(item));
   // resizing always works from the corner (saved automatically); moving cards only while editing
-  const rows = Math.max(ROWS, ...layout.filter(i => !i.hidden).map(i => i.y + i.h));
+  const rows = Math.max(ROWS, ...onPage().map(i => i.y + i.h));
   grid = GridStack.init({ column: 12, cellHeight: 88, margin: 0, float: true, staticGrid: false, disableDrag: true,
                           maxRow: rows, animate: true, resizable: { handles: "e, se, s", autoHide: false } }, gridEl);
   grid.on("resizestart", () => { resizedAt = performance.now() + 1e9; });
@@ -239,6 +259,116 @@ async function buildGrid() {
   });
   fitGrid();
   addEventListener("resize", fitGrid);
+  bindPaging();
+  renderDots();
+}
+
+// ---------- pages (from Sidecar): dots under the board, wheel / PageUp / PageDown / swipe to change ----------
+const pageOf = item => item.page || 0;
+const onPage = (n = page) => layout.filter(i => !i.hidden && pageOf(i) === n);
+function pageCount() {
+  return Math.min(MAX_PAGES, Math.max(1, page + 1, ...layout.filter(i => !i.hidden).map(i => pageOf(i) + 1)) + extraPages);
+}
+
+/** Put page n on the board (the cards are rebuilt, then repainted from the latest data). */
+function showPage(n) {
+  n = Math.max(0, Math.min(n, pageCount() - 1));
+  if (n === page && grid.engine.nodes.length === onPage().length) return renderDots();
+  const editing = document.body.classList.contains("editing");
+  if (editing) saveLayout();   // keep what was moved on the page being left
+  setFocus(null);
+  const dir = n > page ? 1 : -1;
+  page = n;
+  localStorage.setItem("cortex.page", page);
+  grid.removeAll();
+  $$("#grid > .grid-stack-item").forEach(el => el.remove());
+  grid.batchUpdate();
+  for (const item of onPage()) { const el = makeItem(item); $("#grid").append(el); grid.makeWidget(el); }
+  grid.batchUpdate(false);
+  grid.enableMove(editing);
+  renderAll();
+  if (editing) renderWidgetChips();
+  renderDots();
+  const g = $("#grid");
+  g.classList.remove("turn-next", "turn-prev");
+  void g.offsetWidth;   // restart the slide-in
+  g.classList.add(dir > 0 ? "turn-next" : "turn-prev");
+  requestAnimationFrame(fitGrid);
+  if (!$("#videoScreen")) videoCmd({ action: "hide" });
+  lastRect = ""; setTimeout(syncScreen, 450);
+}
+
+function renderDots() {
+  const nav = $("#pages"), count = pageCount(), editing = document.body.classList.contains("editing");
+  const dots = Array.from({ length: count }, (_, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dot";
+    b.setAttribute("aria-label", `Page ${i + 1}`);
+    if (i === page) b.setAttribute("aria-current", "page");
+    b.addEventListener("click", () => showPage(i));
+    return b;
+  });
+  if (editing && count < MAX_PAGES) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "dot-add";
+    add.title = "Add a page";
+    add.innerHTML = '<svg><use href="#i-plus"/></svg>';
+    add.addEventListener("click", () => { extraPages++; showPage(pageCount() - 1); });
+    dots.push(add);
+  }
+  nav.replaceChildren(...dots);
+  nav.hidden = count < 2 && !editing;
+}
+
+/** Empty pages go away (the ones after them move up) when editing ends. */
+function compactPages() {
+  extraPages = 0;
+  const used = [...new Set(layout.filter(i => !i.hidden).map(pageOf))].sort((a, b) => a - b);
+  if (used.every((p, i) => p === i)) return false;
+  for (const item of layout) if (!item.hidden) item.page = used.indexOf(pageOf(item));
+  page = Math.max(0, used.filter(p => p <= page).length - 1);
+  return true;
+}
+
+function bindPaging() {
+  let wheelAt = 0;
+  // a wheel turn (or a horizontal swipe) over the board turns the page, unless a list under the pointer can still scroll
+  addEventListener("wheel", e => {
+    if (pageCount() < 2 || focused || document.body.classList.contains("editing") || !$("#drawer").hidden) return;
+    if (!e.target.closest("#grid, #pages")) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 20) return;
+    for (let el = e.target; el && el.id !== "grid"; el = el.parentElement) {
+      const can = el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+      if (can && (d > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0)) return;
+    }
+    if (performance.now() - wheelAt < 600) return;   // one page per flick
+    wheelAt = performance.now();
+    showPage(page + Math.sign(d));
+  }, { passive: true });
+  addEventListener("keydown", e => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+    if (e.key === "PageDown") showPage(page + 1);
+    else if (e.key === "PageUp") showPage(page - 1);
+    else return;
+    e.preventDefault();
+  });
+  // while editing: arrows move the focused card one cell, Shift+arrows resize it (Sidecar's nudge)
+  $("#grid").addEventListener("keydown", e => {
+    const el = e.target.closest(".grid-stack-item");
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!el || !step || !document.body.classList.contains("editing")) return;
+    e.preventDefault();
+    const n = el.gridstackNode, [mw, mh] = minOf(el.getAttribute("gs-id"));
+    if (e.shiftKey) grid.update(el, { w: Math.max(mw, Math.min(12 - n.x, n.w + step[0])), h: Math.max(mh, Math.min(ROWS - n.y, n.h + step[1])) });
+    else grid.update(el, { x: Math.max(0, Math.min(12 - n.w, n.x + step[0])), y: Math.max(0, Math.min(ROWS - n.h, n.y + step[1])) });
+    el.focus();
+  });
+  $("#grid").addEventListener("pointerdown", e => {
+    if (document.body.classList.contains("editing")) e.target.closest(".grid-stack-item")?.focus({ preventScroll: true });
+  });
 }
 
 let webVersion = null;
@@ -254,8 +384,9 @@ function checkWebVersion(v) {
 function saveLayout() {
   const nodes = Object.fromEntries(grid.engine.nodes.map(n => [n.el?.getAttribute("gs-id") || n.id, n]));
   layout = layout.map(item => {
+    if (item.hidden || pageOf(item) !== page) return item;   // other pages keep what they had
     const n = nodes[item.id];
-    return n ? { id: item.id, x: n.x, y: n.y, w: n.w, h: n.h } : { ...item, hidden: true };
+    return n ? { id: item.id, page, x: n.x, y: n.y, w: n.w, h: n.h } : { ...item, hidden: true };
   });
   fetch("/api/layout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(layout) });
 }
@@ -266,7 +397,7 @@ function fitGrid() {
   document.body.classList.add("fit");
   const top = $("#grid").getBoundingClientRect().top + scrollY;
   document.documentElement.style.setProperty("--grid-top", top + "px");
-  const free = innerHeight - top - 14;
+  const free = innerHeight - top - ($("#pages").hidden ? 14 : 34);   // room for the page dots
   const rows = Math.max(ROWS, ...grid.engine.nodes.map(n => n.y + n.h));
   const cell = Math.max(36, Math.floor(free / rows));
   grid.cellHeight(cell);
@@ -276,11 +407,13 @@ function fitGrid() {
 function toggleWidget(id) {
   const item = layout.find(w => w.id === id);
   if (!item) return;
-  if (item.hidden) {
+  if (item.hidden || pageOf(item) !== page) {
+    // a hidden card, or one on another page, comes to this page
     // always inside the 12×12 board: in a free gap (shrinking it if needed) or by splitting the biggest card
     const def = DEFAULT_LAYOUT.find(d => d.id === id);
     item.hidden = false;
-    const spot = placeFor(item.w || def.w, item.h || def.h);
+    item.page = page;
+    const spot = placeFor(item.w || def.w, item.h || def.h, minOf(id));
     Object.assign(item, spot);
     const el = makeItem({ ...def, ...item });
     grid.batchUpdate();
@@ -299,10 +432,19 @@ function toggleWidget(id) {
   }
   saveLayout();
   renderWidgetChips();
+  renderDots();
+}
+
+/** Show a card: on its page if it has one, else added to this page. */
+function revealWidget(id) {
+  const item = layout.find(w => w.id === id);
+  if (!item) return;
+  if (item.hidden) toggleWidget(id);
+  else if (pageOf(item) !== page) showPage(pageOf(item));
 }
 
 /** A spot for a new card without leaving the board: {x, y, w, h, donor?}. */
-function placeFor(w, h) {
+function placeFor(w, h, [mw, mh] = [2, 2]) {
   const rows = ROWS, busy = Array.from({ length: rows }, () => Array(12).fill(false));
   for (const n of grid.engine.nodes)
     for (let y = n.y; y < Math.min(rows, n.y + n.h); y++) for (let x = n.x; x < n.x + n.w; x++) busy[y][x] = true;
@@ -311,9 +453,9 @@ function placeFor(w, h) {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (busy[j][i]) return false;
     return true;
   };
-  // 1) its own size, and if it does not fit, smaller and smaller (minimum 2×2), biggest gap first
+  // 1) its own size, and if it does not fit, smaller and smaller (down to its minimum), biggest gap first
   const sizes = [];
-  for (let ww = w; ww >= 2; ww--) for (let hh = h; hh >= 2; hh--) sizes.push([ww, hh]);
+  for (let ww = w; ww >= mw; ww--) for (let hh = h; hh >= mh; hh--) sizes.push([ww, hh]);
   sizes.sort((a, b) => b[0] * b[1] - a[0] * a[1]);
   for (const [ww, hh] of sizes)
     for (let y = 0; y <= rows - hh; y++) for (let x = 0; x <= 12 - ww; x++) if (free(x, y, ww, hh)) return { x, y, w: ww, h: hh };
@@ -332,8 +474,11 @@ function renderWidgetChips() {
   $("#widgetChips").replaceChildren(...layout.map(item => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = WIDGETS[item.id];
-    b.classList.toggle("on", !item.hidden);
+    const elsewhere = !item.hidden && pageOf(item) !== page;
+    b.textContent = WIDGETS[item.id] + (elsewhere ? ` · ${pageOf(item) + 1}` : "");
+    b.title = elsewhere ? `On page ${pageOf(item) + 1}: tap to bring it here` : "";
+    b.classList.toggle("on", !item.hidden && !elsewhere);
+    b.classList.toggle("elsewhere", elsewhere);
     b.addEventListener("click", () => toggleWidget(item.id));
     return b;
   }));
@@ -346,12 +491,15 @@ function setEditing(editing) {
   $("#editBtn").classList.toggle("on", editing);
   $("#editbar").hidden = !editing;
   grid.enableMove(editing);   // resizing is always possible; moving only while editing
+  $$("#grid > .grid-stack-item").forEach(el => (el.tabIndex = editing ? 0 : -1));
   if (editing) {
     renderWidgetChips();
     document.body.classList.remove("fit");   // scrolling is allowed while editing
   } else {
     saveLayout();
+    if (compactPages()) { saveLayout(); showPage(page); }
   }
+  renderDots();
   requestAnimationFrame(fitGrid);
 }
 
@@ -360,11 +508,13 @@ async function resetLayout() {
   $$("#grid > .grid-stack-item").forEach(el => el.remove());   // in case one was left loose on the page
   grid.batchUpdate();
   layout = structuredClone(DEFAULT_LAYOUT);
-  for (const item of layout) if (!item.hidden) { const el = makeItem(item); $("#grid").append(el); grid.makeWidget(el); }
+  page = 0; extraPages = 0;
+  for (const item of onPage()) { const el = makeItem(item); $("#grid").append(el); grid.makeWidget(el); }
   grid.batchUpdate(false);
   saveLayout();
   renderWidgetChips();
   renderAll();
+  renderDots();
 }
 
 // widgets are created and destroyed: after changing the dashboard everything is repainted from the latest known data
@@ -382,6 +532,10 @@ function renderAll() {
   loadDevices();
   if (last.mail) renderMail(last.mail); else loadMail();
   if (last.whatsapp) renderWhatsApp(last.whatsapp); else loadWhatsApp();
+  if ($("#newsList")) last.news ? renderNews(last.news) : loadNews();
+  if ($("#ghList")) last.github ? renderGitHub(last.github) : loadGitHub();
+  if ($("#linkList")) last.links ? renderLinks(last.links) : loadLinks();
+  if ($("#scriptList")) last.scripts ? renderScripts(last.scripts) : loadScripts();
   renderVision(vision);
 }
 
@@ -471,7 +625,7 @@ function handle(msg) {
     case "whatsapp": last.whatsapp = msg; renderWhatsApp(msg); break;
     case "notice": toast(msg.text); break;
     case "video_results":
-      if (layout.find(w => w.id === "search")?.hidden) toggleWidget("search");
+      revealWidget("search");
       if (msg.query && $("#searchInput")) $("#searchInput").value = msg.query;
       renderVideos(msg.results || []);
       break;
@@ -1062,6 +1216,155 @@ async function reloadBtn(b, url, done) {
   try { done(await (await fetch(url, { method: "POST" })).json()); }
   catch { toast("Could not refresh"); }
   finally { b.classList.remove("spin"); }
+}
+
+// ---------- desk: news, GitHub, quick links and scripts (from Sidecar) ----------
+const deskPost = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (!ts || s < 0) return "";
+  return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
+}
+
+// "Refresh" for GET endpoints that take ?force=1
+async function deskReload(b, load) {
+  if (b.classList.contains("spin")) return;
+  b.classList.add("spin");
+  try { await load(true); } finally { b.classList.remove("spin"); }
+}
+
+async function loadNews(force) {
+  try { last.news = await (await fetch("/api/news" + (force ? "?force=1" : ""))).json(); renderNews(last.news); } catch { if (force) toast("Could not refresh"); }
+}
+
+function renderNews(n) {
+  if (!$("#newsList")) return;
+  const bad = n.errors || [];
+  $("#newsCount").textContent = bad.length ? `${bad.length} feed${bad.length > 1 ? "s" : ""} failed` : "";
+  $("#newsCount").title = bad.join(", ");
+  setHTML("#newsList", (n.items || []).map(i => `<li><a href="${esc(i.url)}" target="_blank" rel="noopener" title="${esc(i.summary)}">
+      <b>${esc(i.title)}</b><span>${esc(i.source)}${i.ts ? " · " + ago(i.ts) : ""}</span></a></li>`).join("")
+    || `<li class="r-empty">${n.at ? "No news found." : "Loading…"}</li>`);
+}
+
+async function loadGitHub(force) {
+  try { last.github = await (await fetch("/api/github" + (force ? "?force=1" : ""))).json(); renderGitHub(last.github); } catch { if (force) toast("Could not refresh"); }
+}
+
+function renderGitHub(g) {
+  if (!$("#ghList")) return;
+  if (!g.connected) {
+    $("#ghCount").textContent = "";
+    setHTML("#ghList", `<li class="setup">${g.error ? esc(g.error) + ". " : ""}Add <code>GITHUB_TOKEN=…</code> to Cortex's <code>.env</code>
+      (a token with the <b>repo</b> and <b>notifications</b> scopes) and restart Cortex.</li>`);
+    return;
+  }
+  const row = (title, url, meta) => `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(title)}</b><span>${esc(meta)}</span></a></li>`;
+  const pr = p => row(p.title, p.url, `${p.repo} #${p.number}${p.draft ? " · draft" : ""} · ${ago(Date.parse(p.updated) / 1000)}`);
+  const part = (name, items, fn) => items.length ? `<li class="sec">${name}</li>` + items.map(fn).join("") : "";
+  setHTML("#ghList", part("To review", g.review, pr) + part("My pull requests", g.mine, pr)
+    + part("Notifications", g.notifications, n => row(n.title, n.url, `${n.repo} · ${n.kind} · ${ago(Date.parse(n.updated) / 1000)}`))
+    || `<li class="r-empty">Nothing waiting for you.</li>`);
+  $("#ghCount").textContent = g.error || (g.review.length ? `${g.review.length} to review` : "");
+}
+
+async function loadLinks() {
+  try { last.links = await (await fetch("/api/links")).json(); renderLinks(last.links); } catch {}
+}
+
+function renderLinks(items) {
+  if (!$("#linkList")) return;
+  setHTML("#linkList", items.map((l, i) => `<li data-i="${i}">
+      <button class="desk-open" ${l.kind ? "" : `disabled title="Not a web address or an existing folder"`}><b>${esc(l.label)}</b><span>${esc(l.target)}</span></button>
+      <button class="icon-btn small del" title="Remove"><svg><use href="#i-trash"/></svg></button></li>`).join("")
+    || `<li class="r-empty">No links yet. Add a web address or a folder.</li>`);
+}
+
+async function loadScripts() {
+  try { last.scripts = await (await fetch("/api/scripts")).json(); renderScripts(last.scripts); } catch {}
+  clearTimeout(loadScripts.t);
+  if ((last.scripts || []).some(s => s.run?.state === "running")) loadScripts.t = setTimeout(loadScripts, 2000);
+}
+
+const RUN_TEXT = { running: "running…", ok: "done", failed: "failed" };
+let scriptShown = null;   // position whose output is open
+function renderScripts(items) {
+  if (!$("#scriptList")) return;
+  setHTML("#scriptList", items.map(s => `<li data-i="${s.i}" class="${s.run?.state || ""}">
+      <button class="desk-open" ${s.kind ? "" : "disabled"} title="Run ${esc(s.path)}"><b>${esc(s.name)}</b>
+        <span>${s.kind ? (s.run ? `${RUN_TEXT[s.run.state]}${s.run.code ? ` (code ${s.run.code})` : ""} · ${ago(s.run.at)}` : s.kind) : "only .ps1 .py .bat .cmd"}</span></button>
+      ${s.run?.output ? `<button class="text-btn out">Output</button>` : ""}
+      <button class="icon-btn small del" title="Remove"><svg><use href="#i-trash"/></svg></button></li>`).join("")
+    || `<li class="r-empty">No scripts yet. Add one by its full path.</li>`);
+  const shown = items.find(s => s.i === scriptShown)?.run;
+  $("#scriptOut").hidden = !shown;
+  $("#scriptOut").textContent = shown?.output || "";
+}
+
+// deleting asks twice, like the reminders: first tap arms, second removes
+function armed(b) {
+  if (b.classList.contains("armed")) return true;
+  b.classList.add("armed");
+  setTimeout(() => b.classList.remove("armed"), 3000);
+  return false;
+}
+
+function bindDesk(bind) {
+  bind($("#newsCheck"), "click", e => deskReload(e.currentTarget, loadNews));
+  bind($("#ghCheck"), "click", e => deskReload(e.currentTarget, loadGitHub));
+  bind($("#linkAddBtn"), "click", () => { const f = $("#linkForm"); f.hidden = !f.hidden; if (!f.hidden) f.label.focus(); });
+  bind($("#scriptAddBtn"), "click", () => { const f = $("#scriptForm"); f.hidden = !f.hidden; if (!f.hidden) f.path.focus(); });
+  bind($("#linkForm"), "submit", async e => {
+    e.preventDefault();
+    const f = e.target, link = { label: f.label.value.trim(), target: f.where.value.trim() };
+    if (!link.label || !link.target) return;
+    await deskPost("/api/settings", { links: [...(last.links || []).map(({ label, target }) => ({ label, target })), link] });
+    f.reset(); f.hidden = true;
+    loadLinks();
+  });
+  bind($("#scriptForm"), "submit", async e => {
+    e.preventDefault();
+    const f = e.target, path = f.path.value.trim().replace(/^"|"$/g, "");
+    if (!path) return;
+    const r = await deskPost("/api/settings", { scripts: [...(settings.scripts || []), { name: f.title_.value.trim(), path }] });
+    settings = r.settings || settings;
+    f.reset(); f.hidden = true;
+    loadScripts();
+  });
+  bind($("#linkList"), "click", async e => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    const i = Number(li.dataset.i), del = e.target.closest(".del");
+    if (del) {
+      if (!armed(del)) return;
+      await deskPost("/api/settings", { links: last.links.filter((_, j) => j !== i).map(({ label, target }) => ({ label, target })) });
+      return loadLinks();
+    }
+    if (e.target.closest(".desk-open")) {
+      const r = await deskPost("/api/links/open", { i });
+      if (!r.ok) toast(r.error || "Could not open it");
+    }
+  });
+  bind($("#scriptList"), "click", async e => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    const i = Number(li.dataset.i), del = e.target.closest(".del");
+    if (del) {
+      if (!armed(del)) return;
+      const r = await deskPost("/api/settings", { scripts: (settings.scripts || []).filter((_, j) => j !== i) });
+      settings = r.settings || settings;
+      if (scriptShown === i) scriptShown = null;
+      return loadScripts();
+    }
+    if (e.target.closest(".out")) { scriptShown = scriptShown === i ? null : i; return renderScripts(last.scripts); }
+    if (e.target.closest(".desk-open")) {
+      const r = await deskPost("/api/scripts/run", { i });
+      if (!r.ok) return toast(r.error || "Could not run it");
+      scriptShown = i;
+      loadScripts();
+    }
+  });
 }
 
 // ---------- WhatsApp ----------
@@ -1767,6 +2070,7 @@ function bindWidgetControls() {
   bind($("#spVolume"), "change", e => spotifyCmd("volume", Number(e.target.value)));
   for (const b of $$("[data-open-camera]")) bind(b, "click", openCamera);
   bind($("#avisoAddBtn"), "click", toggleAvisoForm);
+  bindDesk(bind);
   bind($("#avisoForm"), "submit", submitAviso);
   bind($("#searchForm"), "submit", doSearch);
   bind($("#searchResults"), "click", e => {
@@ -1975,6 +2279,8 @@ async function init() {
   loadAvisos();
   setInterval(loadData, 5 * 60_000);
   setInterval(loadWeather, 15 * 60_000);
+  setInterval(() => $("#newsList") && loadNews(), 15 * 60_000);   // only while the card is on screen
+  setInterval(() => $("#ghList") && loadGitHub(), 2 * 60_000);
 }
 
 init();

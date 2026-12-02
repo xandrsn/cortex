@@ -63,6 +63,13 @@ assert.equal((await demo.api("POST", "/api/whatsapp/send", "", { jid: wa, text: 
 await demo.api("POST", "/api/settings", "", { whatsapp_mode: "write" });
 assert.equal((await demo.api("POST", "/api/whatsapp/send", "", { jid: wa, text: "hola" })).ok, true);
 assert.equal((await demo.api("GET", "/api/whatsapp")).chats[0].mine, true);
+// desk cards: sample links and scripts, folders and fake runs stay in the app
+assert.equal((await demo.api("GET", "/api/links"))[0].kind, "url");
+assert.equal((await demo.api("POST", "/api/links/open", "", { i: 2 })).ok, false);
+assert.equal((await demo.api("GET", "/api/news")).items.length > 0, true);
+assert.equal((await demo.api("GET", "/api/github")).connected, true);
+assert.equal((await demo.api("POST", "/api/scripts/run", "", { i: 0 })).ok, true);
+assert.equal((await demo.api("GET", "/api/scripts"))[0].run.state, "running");
 // every panel GET has a response
 for (const path of fs.readFileSync(new URL("../web/hub/app.js", import.meta.url), "utf8").matchAll(/fetch\(["`](\/api\/[a-z/]+)/g)) {
   const p = path[1].replace(/\/$/, "/x");
@@ -80,9 +87,11 @@ const ids = Array.from(DEFAULT_LAYOUT, w => w.id);
 for (let n = 1; n <= ids.length; n++) {
   const on = layoutFor(ids.slice(0, n)).filter(w => !w.hidden);
   assert.equal(on.length, n);
-  const cells = new Set();
-  for (const w of on) for (let x = w.x; x < w.x + w.w; x++) for (let y = w.y; y < w.y + w.h; y++) cells.add(`${x},${y}`);
-  assert.equal(cells.size, 144, `${n} cards fill the board without overlapping`);
+  for (const p of new Set(on.map(w => w.page || 0))) {   // more than 16 cards spill onto a second page
+    const cells = new Set();
+    for (const w of on.filter(w => (w.page || 0) === p)) for (let x = w.x; x < w.x + w.w; x++) for (let y = w.y; y < w.y + w.h; y++) cells.add(`${x},${y}`);
+    assert.equal(cells.size, 144, `${n} cards fill page ${p} without overlapping`);
+  }
   assert.ok(on.every(w => Number.isInteger(w.x) && Number.isInteger(w.w) && w.x + w.w <= 12 && w.y + w.h <= 12));
 }
 assert.deepEqual(layoutFor(["nada"]), layoutFor(undefined));

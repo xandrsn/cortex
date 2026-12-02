@@ -855,31 +855,201 @@ body:not(.editing) .grid-stack > .grid-stack-item:hover > .ui-resizable-se, body
 .setup-foot { display: flex; align-items: center; gap: 10px; }
 .setup-foot #setupNext { margin-left: auto; }
 
-/* ---------- look: Spotify-like (dark, flat, green, bold type); last so it wins over the older rules above ---------- */
+
+/* ---------- look: Liquid Glass (from Sidecar's Glass theme); the only look, dark and light. Last, so it wins ----------
+   Depth makes the hierarchy: the page (a dark or pale base with four soft colour orbs) -> the cards (glass level 1)
+   -> small floating controls (level 2: header chips, the player) -> the focused card, Settings, menus, toasts
+   (level 3), each more opaque with a stronger shadow. The glass: a frosted blur, refraction at the edges
+   (backdrop-filter url(#lg-*), the SVG filters at the end of index.html stretch a PNG edge map over the box),
+   a tint and a specular rim. Blur and refraction only on cards and floating layers, never on rows inside a card. */
 :root {
-  --bg: #f6f6f6; --card: #ffffff; --card-2: #efefef; --line: #e3e3e3; --text: #121212; --muted: #5f5f5f; --faint: #8a8a8a;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .06); --shadow-lg: 0 12px 40px rgba(0, 0, 0, .18); --radius: 10px; --on-accent: #000;
+  --wash: 0, 0, 0;
+  --bg: #EDEFF5;
+  --card: rgba(255, 255, 255, .5);            /* glass level 1 */
+  --card-2: rgba(0, 0, 0, .045);              /* rows, fields and thumbs inside a card: a wash, no blur */
+  --line: rgba(60, 60, 67, .18);
+  --line-strong: rgba(60, 60, 67, .3);
+  --text: #1C1C1E; --muted: #54545D; --faint: #6E6E76;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --error: #C4271D; --error-soft: rgba(255, 59, 48, .14); --think: #8F5A00; --speak: #5E5CE6;
+  --g-fill-2: rgba(255, 255, 255, .5);
+  --g-fill-3: rgba(255, 255, 255, .75);
+  --g-tone: saturate(160%) brightness(1.06);
+  --g-border: rgba(255, 255, 255, .5);
+  --g-highlight: rgba(255, 255, 255, .95);
+  --g-lowlight: rgba(255, 255, 255, .45);
+  --g-spec: linear-gradient(135deg, #fff, rgba(255, 255, 255, .5) 22%, rgba(255, 255, 255, .15) 45%, rgba(255, 255, 255, .15) 60%, rgba(255, 255, 255, .4) 80%, rgba(255, 255, 255, .9));
+  --shadow: 0 1px 2px rgba(20, 30, 60, .06), 0 6px 18px rgba(20, 30, 60, .08);
+  --shadow-2: 0 2px 6px rgba(20, 30, 60, .07), 0 12px 32px rgba(20, 30, 60, .12);
+  --shadow-lg: 0 8px 24px rgba(20, 30, 60, .12), 0 32px 64px rgba(20, 30, 60, .18);
+  --g-page:
+    radial-gradient(30vmax 30vmax at 13% 18%, rgba(96, 146, 255, .58), rgba(96, 146, 255, .42) 50%, transparent 60%),
+    radial-gradient(28vmax 28vmax at 86% 24%, rgba(176, 128, 255, .52), rgba(176, 128, 255, .38) 50%, transparent 60%),
+    radial-gradient(20vmax 20vmax at 52% 58%, rgba(255, 138, 172, .45), rgba(255, 138, 172, .32) 50%, transparent 60%),
+    radial-gradient(30vmax 26vmax at 30% 100%, rgba(64, 204, 188, .5), rgba(64, 204, 188, .36) 50%, transparent 60%);
+  --g-scrim: rgba(60, 60, 67, .22);
+  --scrollbar: rgba(60, 60, 67, .35);
+  /* shared by both: corners, type, the glass recipes and the spring */
+  --radius: 18px; --r-xl: 26px; --r-ctl: 12px;
+  --g-blur-1: blur(12px) url(#lg-card) var(--g-tone);    /* cards */
+  --g-blur-2: blur(8px) url(#lg-pill) var(--g-tone);     /* small floating controls */
+  --g-blur-round: blur(8px) url(#lg-round) var(--g-tone);
+  --g-blur-3: blur(28px) url(#lg-sheet) var(--g-tone);   /* focused card, Settings, popovers */
+  --g-blur-plain: blur(24px) var(--g-tone);              /* full-window layers: no lens at the window's edge */
+  --g-rim: inset 0 1px 0 var(--g-highlight), inset 0 -1px 0 var(--g-lowlight);
+  --spring: cubic-bezier(.32, .72, 0, 1);
+  color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #121212; --card: #181818; --card-2: #282828; --line: #2a2a2a; --text: #ffffff; --muted: #b3b3b3; --faint: #7a7a7a;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, #181818); --shadow: none; --shadow-lg: 0 16px 48px rgba(0, 0, 0, .6);
+  --wash: 255, 255, 255;
+  --bg: #05060A;
+  --card: rgba(16, 17, 21, .42);
+  --card-2: rgba(255, 255, 255, .07);
+  --line: rgba(84, 84, 88, .5);
+  --line-strong: rgba(255, 255, 255, .22);
+  --text: #EBEBF0; --muted: #A1A1AA; --faint: #9A9AA2;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --error: #FF9A93; --error-soft: rgba(255, 69, 58, .16); --think: #FFC874; --speak: #8B87FF;
+  --g-fill-2: rgba(16, 17, 21, .42);
+  --g-fill-3: rgba(17, 18, 21, .72);
+  --g-tone: saturate(180%) brightness(.6);
+  --g-border: rgba(255, 255, 255, .1);
+  --g-highlight: rgba(255, 255, 255, .24);
+  --g-lowlight: rgba(255, 255, 255, .07);
+  --g-spec: linear-gradient(135deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .1) 22%, transparent 45%, transparent 60%, rgba(255, 255, 255, .08) 80%, rgba(255, 255, 255, .26));
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .3);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, .5), 0 32px 64px rgba(0, 0, 0, .6);
+  --g-page:
+    radial-gradient(30vmax 30vmax at 13% 18%, rgba(48, 104, 255, .7), rgba(48, 104, 255, .5) 50%, transparent 60%),
+    radial-gradient(28vmax 28vmax at 86% 24%, rgba(146, 84, 255, .65), rgba(146, 84, 255, .45) 50%, transparent 60%),
+    radial-gradient(20vmax 20vmax at 52% 58%, rgba(255, 84, 132, .55), rgba(255, 84, 132, .36) 50%, transparent 60%),
+    radial-gradient(30vmax 26vmax at 30% 100%, rgba(18, 184, 166, .5), rgba(18, 184, 166, .34) 50%, transparent 60%);
+  --g-scrim: rgba(0, 0, 0, .45);
+  --scrollbar: rgba(255, 255, 255, .3);
+  color-scheme: dark;
 }
-body {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--bg)) 0, var(--bg) 360px) no-repeat, var(--bg);
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: -.005em;
+/* Reduced transparency: near-solid fills, no blur or refraction. No backdrop-filter at all: fills at ~92 %. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --card: #FFFFFF; --g-fill-2: #FFFFFF; --g-fill-3: #FFFFFF; }
+  :root[data-theme="dark"] { --card: #1C1C1E; --g-fill-2: #1C1C1E; --g-fill-3: #1C1C1E; }
+  :root, :root[data-theme="dark"] { --g-blur-1: none; --g-blur-2: none; --g-blur-round: none; --g-blur-3: none; --g-blur-plain: none; }
 }
-.hello h1 { font-weight: 800; letter-spacing: -.04em; }
-.card { background: var(--card); box-shadow: var(--shadow); transition: background .2s; }
-.grid-stack .card:hover { transform: none; background: var(--card-2); box-shadow: var(--shadow); }
-.card-head h2 { font-weight: 700; font-size: 1.05rem; letter-spacing: -.02em; }
-.bubble { border-radius: 6px; box-shadow: none; background: color-mix(in srgb, var(--hue) 28%, var(--card-2)); }
-.chip { background: var(--card-2); box-shadow: none; }
-.btn { background: var(--accent); color: var(--on-accent); font-weight: 700; letter-spacing: .01em; padding: 9px 20px; }
-.btn:hover { filter: brightness(1.08); transform: scale(1.03); }
-.icon-btn:hover { background: var(--card-2); }
-.msg { border-radius: 12px; }
-.msg.user { color: var(--on-accent); }
-.sp-cover { border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --card: rgba(255, 255, 255, .92); --g-fill-2: rgba(248, 248, 250, .92); --g-fill-3: rgba(255, 255, 255, .94); }
+  :root[data-theme="dark"] { --card: rgba(24, 24, 26, .92); --g-fill-2: rgba(28, 28, 30, .92); --g-fill-3: rgba(24, 24, 26, .94); }
+}
+@media (prefers-reduced-motion: reduce) { :root { --spring: ease; } }
+
+/* the page: base colour and the orbs, fixed and still (a moving backdrop would make every card filter again each frame) */
+body { background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.005em; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--g-page); pointer-events: none; }
+.hello h1 { font-weight: 600; letter-spacing: -.02em; }
+.clock { font-weight: 300; letter-spacing: -.03em; }
+
+/* cards: glass level 1. The border stays 1 px (only its colour changes) so no card moves */
+.card {
+  background: var(--card); border: 1px solid var(--g-border); border-radius: var(--radius);
+  box-shadow: var(--shadow), var(--g-rim); backdrop-filter: var(--g-blur-1);
+  transition: transform .25s var(--spring), box-shadow .25s var(--spring), border-color .25s;
+}
+/* corner light: a 1 px ring, brightest top-left and bottom-right, under the content (z -1 in the card's own stacking context) */
+.card::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border: 1px solid transparent; border-radius: inherit;
+  background: var(--g-spec) border-box; pointer-events: none;
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box; mask-composite: exclude;
+}
+.grid-stack .card:hover { transform: translateY(-2px); background: var(--card); border-color: var(--line-strong); box-shadow: var(--shadow-2), var(--g-rim); }
+/* while a card is being dragged or resized: frost only, the refraction would redraw every frame */
+body.editing .card, .grid-stack-item.ui-resizable-resizing .card { backdrop-filter: blur(12px) var(--g-tone); }
+.card-head h2 { font-weight: 600; font-size: 1.02rem; letter-spacing: -.01em; }
+.bubble { border-radius: 10px; box-shadow: inset 0 1px 0 var(--g-highlight); background: color-mix(in srgb, var(--hue) 26%, transparent); }
+
+/* level 3: the focused card, Settings, dialogs, the conversation, weather, the edit bar, toasts */
+.focus > .card, .chat-pop .card, .weather-pop, .drawer, .modal-card, .editbar, .toast {
+  background: var(--g-fill-3); border: 1px solid var(--g-border); box-shadow: var(--shadow-lg), var(--g-rim); backdrop-filter: var(--g-blur-3);
+}
+.focus > .card, .drawer, .modal-card { border-radius: var(--r-xl); }
+.toast { background: linear-gradient(var(--error-soft), var(--error-soft)), var(--g-fill-3); }
+.toast.ok { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--g-fill-3); }
+.modal { background: var(--g-scrim); backdrop-filter: blur(8px); }
+
+/* level 2: header chips and the player float on the page */
+.top .chip, .player, .top-music .card.spotify {
+  background: var(--g-fill-2); border: 1px solid var(--g-border); box-shadow: var(--shadow), var(--g-rim); backdrop-filter: var(--g-blur-2);
+}
+.top .chip:hover { border-color: var(--line-strong); }
+.tools .icon-btn:hover, .focus-close:hover { background: rgba(var(--wash), .12); box-shadow: inset 0 1px 0 var(--g-highlight), inset 0 0 0 1px var(--g-border); }
+
+/* buttons: primary a solid accent capsule; secondary a wash with the rim; icon buttons a glass bubble on hover */
+.btn { border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 9px 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .12); }
+.btn:hover { filter: brightness(1.1); }
+.btn:active, .chip:active, .icon-btn:active, .text-btn:active { transform: scale(.97); }
+.text-btn:hover, .icon-btn:hover { background: rgba(var(--wash), .1); }
+.chip:not(.top .chip) { background: rgba(var(--wash), .08); box-shadow: inset 0 1px 0 var(--g-lowlight); }
+.widget-chips button { border-color: transparent; background: rgba(var(--wash), .08); box-shadow: inset 0 1px 0 var(--g-lowlight); }
+.widget-chips button.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--text); }
+.tabs button.sel, .segmented button.sel { background: rgba(var(--wash), .18); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .2), inset 0 1px 0 var(--g-highlight); }
+
+/* fields: filled, no heavy edge, the accent ring when focused; one-line fields are capsules */
+.input, .settings select, .settings input[type="number"], .composer, .ml-row .input { border-color: transparent; background: rgba(var(--wash), .08); }
+.input:hover { background: rgba(var(--wash), .11); }
+.input:focus-visible, .composer:focus-within { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+input.input, select.input, .settings select { border-radius: 999px; }
+textarea.input { border-radius: var(--r-ctl); }
+:focus-visible { outline-color: var(--accent); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
+
+/* rows: no blur of their own, a soft wash and concentric corners */
+.msg.assistant { background: rgba(var(--wash), .08); }
+.msg { border-radius: 16px; }
+.tasks li:hover { background: rgba(var(--wash), .07); }
+.sp-cover { border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 .sp-play { background: var(--accent); color: var(--on-accent); }
-.sp-play:hover { transform: scale(1.06); }
-.sp-progress:hover span { background: var(--accent); }
+
+/* scrollbars: thin and see-through, shown while the pointer or the focus is in the list */
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+:is(:hover, :focus-within) { scrollbar-color: var(--scrollbar) transparent; }
+
+/* ---------- pages (from Sidecar): dots under the board; the current one an accent capsule ---------- */
+.pages { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 2px;
+  padding: 3px 6px; border-radius: 999px; background: var(--g-fill-2); border: 1px solid var(--g-border); box-shadow: var(--shadow), var(--g-rim); backdrop-filter: var(--g-blur-2); }
+body.editing .pages { bottom: 96px; }
+.pages .dot { width: 18px; height: 18px; display: grid; place-items: center; }
+.pages .dot::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: rgba(var(--wash), .3); transition: width .25s var(--spring), background .2s; }
+.pages .dot:hover::before { background: rgba(var(--wash), .5); }
+.pages .dot[aria-current="page"] { width: 26px; }
+.pages .dot[aria-current="page"]::before { width: 18px; background: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+.dot-add { width: 22px; height: 18px; display: grid; place-items: center; color: var(--muted); border-radius: 999px; }
+.dot-add svg { width: 14px; height: 14px; }
+.dot-add:hover { color: var(--text); background: rgba(var(--wash), .1); }
+.widget-chips button.elsewhere { border-style: dashed; border-color: var(--line-strong); }
+body.editing .grid-stack-item:focus-visible { outline: none; }
+body.editing .grid-stack-item:focus-visible .card { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the page turn: the new page slides in from the side it came from (frost only while it moves) */
+.grid-stack.turn-next { animation: turn-next .4s var(--spring); }
+.grid-stack.turn-prev { animation: turn-prev .4s var(--spring); }
+@keyframes turn-next { from { opacity: 0; translate: 40px 0; } }
+@keyframes turn-prev { from { opacity: 0; translate: -40px 0; } }
+@media (prefers-reduced-motion: reduce) { .grid-stack.turn-next, .grid-stack.turn-prev { animation: none; } }
+
+/* ---------- desk cards (from Sidecar): news, GitHub, links, scripts ---------- */
+.desk-list li { display: flex; align-items: center; gap: 6px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.desk-list li > a, .desk-list .desk-open { flex: 1; min-width: 0; display: block; padding: 7px 8px; border-radius: 10px; color: inherit; text-decoration: none; text-align: left; background: none; border: 0; font: inherit; cursor: pointer; }
+.desk-list li > a:hover, .desk-list .desk-open:not(:disabled):hover { background: var(--card-2); }
+.desk-list .desk-open:disabled { cursor: default; opacity: .55; }
+.desk-list b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-list span { display: block; color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-list li.sec { color: var(--faint); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 10px 8px 4px; border: 0; }
+.desk-list li.setup, .desk-list li.r-empty { display: block; padding: 8px; color: var(--muted); font-size: .86rem; line-height: 1.45; border: 0; }
+.desk-list .del { width: 30px; height: 30px; flex: none; opacity: .5; }
+.desk-list li:hover .del { opacity: 1; }
+.desk-list .del.armed { opacity: 1; background: var(--error-soft); color: var(--error); }
+.scripts li.running span { color: var(--accent); }
+.scripts li.ok span { color: #30a46c; }
+.scripts li.failed span { color: var(--error); }
+.desk-form { display: flex; gap: 6px; margin-bottom: 8px; }
+.desk-form .input { flex: 1; min-width: 0; }
+.script-out { margin: 8px 0 0; max-height: 40%; overflow: auto; padding: 8px 10px; border-radius: var(--r-ctl); background: rgba(var(--wash), .12);
+  font: .76rem/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }

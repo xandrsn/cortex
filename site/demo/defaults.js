@@ -100,7 +100,7 @@ window.CORTEX_DEFAULTS = {
   "whatsapp"
  ],
  "whatsapp_mode": "read",
- "accent": "#1db954",
+ "accent": "#0A84FF",
  "text_scale": 1,
  "ambient_minutes": 10,
  "weather_place": {
@@ -108,6 +108,9 @@ window.CORTEX_DEFAULTS = {
   "lat": 40.4168,
   "lon": -3.7038
  },
+ "news_feeds": [],
+ "links": [],
+ "scripts": [],
  "quiet_start": "",
  "quiet_end": "",
  "sense_url": "http://127.0.0.1:8766",

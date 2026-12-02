@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cortex · web demo</title>
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="/static/vendor/gridstack.min.css">
 <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -109,6 +106,7 @@
 </div>
 
 <main class="grid-stack" id="grid"></main>
+<nav class="pages" id="pages" aria-label="Pages" hidden></nav>
 <!-- card opened full size (the others shrink to the right) -->
 <section class="focus" id="focus"><button class="focus-close" id="focusClose" aria-label="Close" title="Close (Esc)"><svg><use href="#i-x"/></svg></button></section>
 <!-- the conversation appears on hovering the mic -->
@@ -295,6 +293,45 @@
       <input class="input" id="compraInput" placeholder="Add (milk, eggs…)">
     </form>
     <ul class="checklist scroll" id="compraList"></ul>
+  </section>
+</template>
+
+<template id="tpl-news">
+  <section class="card news">
+    <div class="card-head"><h2>News</h2><span class="count" id="newsCount"></span><button class="text-btn reload" id="newsCheck" title="Fetch the feeds again"><svg><use href="#i-refresh"/></svg>Refresh</button></div>
+    <ul class="rows desk-list scroll" id="newsList"></ul>
+  </section>
+</template>
+
+<template id="tpl-github">
+  <section class="card github">
+    <div class="card-head"><h2>GitHub</h2><span class="count" id="ghCount"></span><button class="text-btn reload" id="ghCheck" title="Check GitHub again"><svg><use href="#i-refresh"/></svg>Refresh</button></div>
+    <ul class="rows desk-list scroll" id="ghList"></ul>
+  </section>
+</template>
+
+<template id="tpl-links">
+  <section class="card links">
+    <div class="card-head"><h2>Links</h2><button class="text-btn" id="linkAddBtn">Add</button></div>
+    <form class="desk-form" id="linkForm" autocomplete="off" hidden>
+      <input class="input" name="label" placeholder="Name" maxlength="60" required>
+      <input class="input" name="where" placeholder="https://… or C:\folder" maxlength="2048" required>
+      <button class="text-btn">Save</button>
+    </form>
+    <ul class="rows desk-list scroll" id="linkList"></ul>
+  </section>
+</template>
+
+<template id="tpl-scripts">
+  <section class="card scripts">
+    <div class="card-head"><h2>Scripts</h2><button class="text-btn" id="scriptAddBtn">Add</button></div>
+    <form class="desk-form" id="scriptForm" autocomplete="off" hidden>
+      <input class="input" name="title_" placeholder="Name" maxlength="40">
+      <input class="input" name="path" placeholder="C:\path\script.ps1 (.ps1 .py .bat .cmd)" maxlength="1024" required>
+      <button class="text-btn">Save</button>
+    </form>
+    <ul class="rows desk-list scroll" id="scriptList"></ul>
+    <pre class="script-out" id="scriptOut" hidden></pre>
   </section>
 </template>
 
@@ -555,5 +592,28 @@
 <script src="/static/vendor/gridstack-all.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/setup.js"></script>
+<!-- Glass refraction (style.css --g-blur-*): backdrop-filter SVG filters that shift a band along each edge of a card,
+     like light through curved glass. Each map is a signed-distance edge map (red: sideways shift, green: up/down, 128: none)
+     stretched over the element; scale is the strongest shift in px. Raster on purpose: an SVG map is redrawn every frame. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="lg-card" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse">
+      <feImage href="/static/assets/glass-card.png" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="lg-sheet" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse">
+      <feImage href="/static/assets/glass-sheet.png" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="48" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="lg-pill" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse">
+      <feImage href="/static/assets/glass-pill.png" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="20" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="lg-round" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse">
+      <feImage href="/static/assets/glass-round.png" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
 </body>
 </html>

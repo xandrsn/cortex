@@ -62,10 +62,14 @@ DEFAULTS = {
     "setup_accounts": ["claude", "spotify", "email", "whatsapp"],
     "whatsapp_mode": "read",     # read (read only) | write (read and write from the dashboard)
     # Dashboard
-    "accent": "#1db954",
+    "accent": "#0A84FF",            # glass: system blue
     "text_scale": 1,
     "ambient_minutes": 10,           # big clock after X min of inactivity (0 = never)
     "weather_place": {"name": "Madrid", "lat": 40.4168, "lon": -3.7038},
+    # Desk widgets (from Sidecar): [] news_feeds = the built-in AI feeds (desk.DEFAULT_FEEDS)
+    "news_feeds": [],                # [{title, url}] https RSS or Atom
+    "links": [],                     # [{label, target}] a web address or a local folder
+    "scripts": [],                   # [{name, path, args?}] full path to a .ps1, .py, .bat or .cmd
     # Notices: quiet hours (HH:MM; empty = none). Anything due inside waits until they end.
     "quiet_start": "",
     "quiet_end": "",

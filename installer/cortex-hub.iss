@@ -135,6 +135,10 @@ begin
   AddWidget('betis', 'Betis', 'Betis football', False);
   AddWidget('gestures', 'Gestos', 'Gestures', False);
   AddWidget('status', 'Estado', 'Status', False);
+  AddWidget('news', 'Noticias', 'News', False);
+  AddWidget('github', 'GitHub', 'GitHub', False);
+  AddWidget('links', 'Enlaces', 'Links', False);
+  AddWidget('scripts', 'Scripts', 'Scripts', False);
 
   Accounts := CreateInputOptionPage(Widgets.ID, CustomMessage('AccountsTitle'), '', CustomMessage('AccountsText'), False, False);
   Accounts.Add(CustomMessage('AccClaude'));

@@ -35,7 +35,7 @@ REAL_CHAT = "chat_jid NOT LIKE '%@broadcast' AND chat_jid NOT LIKE '%@newsletter
 FRESH = 15 * 60   # oldest message that is announced (what arrives while syncing history is not announced)
 
 
-MEDIA = {"sticker": "Sticker", "image": "📷 Photo", "video": "🎥 Video", "audio": "🎤 Audio", "document": "📄 Document"}
+MEDIA = {"sticker": "Sticker", "image": "Photo", "video": "Video", "audio": "Audio", "document": "Document"}
 
 
 def _media(kind: str | None) -> str:

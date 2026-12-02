@@ -37,10 +37,9 @@ export function swipe(track, ms = 450, far = 0.22) {
 }
 
 export const GESTURES = {
-  palm: ["✋", "Open palm"], fist: ["✊", "Fist"], peace: ["✌️", "Victory"], three: ["3️⃣", "Three fingers"], point: ["☝️", "Index up"],
-  thumb_up: ["👍", "Thumb up"], thumb_down: ["👎", "Thumb down"], ok: ["👌", "OK"], rock: ["🤘", "Rock"], love: ["🤟", "I love you"],
-  shaka: ["🤙", "Shaka"], swipe_left: ["👈", "Swipe left"], swipe_right: ["👉", "Swipe right"], swipe_up: ["👆", "Swipe up"],
-  swipe_down: ["👇", "Swipe down"], both_palms: ["🙌", "Both palms"],
+  palm: "Open palm", fist: "Fist", peace: "Victory", three: "Three fingers", point: "Index up", thumb_up: "Thumb up",
+  thumb_down: "Thumb down", ok: "OK", rock: "Rock", love: "I love you", shaka: "Shaka", swipe_left: "Swipe left",
+  swipe_right: "Swipe right", swipe_up: "Swipe up", swipe_down: "Swipe down", both_palms: "Both palms",
 };
 
 // From simple to developer: the same kinds of action the app offers
@@ -73,7 +72,7 @@ function start() {
 
   // ---------- mapping table ----------
   const rows = {};
-  for (const [id, [emoji, name]] of Object.entries(GESTURES)) {
+  for (const [id, name] of Object.entries(GESTURES)) {
     const row = document.createElement("li");
     const sel = document.createElement("select");
     sel.setAttribute("aria-label", `Action for ${name}`);
@@ -82,7 +81,6 @@ function start() {
     sel.addEventListener("change", () => { map[id] = sel.value; try { localStorage.setItem("sense.map", JSON.stringify(map)); } catch { /* ok */ } });
     const g = document.createElement("span");
     g.className = "g";
-    g.innerHTML = `<i aria-hidden="true">${emoji}</i>`;
     g.append(name);
     row.append(g, sel);
     $("#map").append(row);
@@ -95,13 +93,13 @@ function start() {
     const action = map[id] || "none";
     const [kind, label] = ACTIONS[action];
     rows[id].classList.remove("fired"); void rows[id].offsetWidth; rows[id].classList.add("fired");
-    $("#bigG").textContent = `${GESTURES[id][0]} ${GESTURES[id][1]}`;
+    $("#bigG").textContent = GESTURES[id];
     $("#bigA").textContent = action === "none" ? "not mapped" : `→ ${label}`;
     $("#big").classList.remove("pop"); void $("#big").offsetWidth; $("#big").classList.add("pop");
     if (action === "none") return;
     const li = document.createElement("li");
     li.innerHTML = `<time>${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time> `;
-    li.append(`${GESTURES[id][1]} → ${kind}: ${label}`);
+    li.append(`${GESTURES[id]} → ${kind}: ${label}`);
     const code = document.createElement("code");
     code.textContent = action;
     li.append(" ", code);
@@ -124,10 +122,17 @@ function start() {
         ctx.beginPath(); ctx.arc(p.x * w, p.y * h, Math.max(3, w / 160), 0, 7); ctx.fill();
       });
     }
-    $("#pose").textContent = pose === "none" ? (hands.length ? "hand found, no gesture" : "no hand") : `${GESTURES[pose][0]} ${GESTURES[pose][1]}`;
+    $("#pose").textContent = pose === "none" ? (hands.length ? "hand found, no gesture" : "no hand") : GESTURES[pose];
   }
 
   // ---------- camera loop ----------
+  const CAMERA_ERRORS = {
+    NotAllowedError: "No camera permission. Allow it from the icon in the address bar.",
+    NotReadableError: "The camera is busy. Close any other app using it (the Cortex Sense app, a video call) and try again.",
+    NotFoundError: "No camera found.",
+    NoMediaDevices: "This browser cannot use the camera here.",
+    ModelError: "The hand model could not be downloaded. Check the connection or any content blocker.",
+  };
   const HOLD = 450, COOLDOWN = 900;   // ms a pose must stay; ms before the next gesture (the app has the same two settings)
   let stream = null, landmarker = null, raf = 0, busy = false, lastT = -1, track = [], seen = "none", since = 0, done = false, quietUntil = 0, frames = 0, fpsAt = 0;
   function stop(text = "Camera off.") {
@@ -138,17 +143,24 @@ function start() {
     button.textContent = "Turn on the camera"; status.textContent = text;
     document.body.classList.remove("live");
   }
+  let mp = null, files = null, onGpu = false;
+  const opts = (delegate) => ({ runningMode: "VIDEO", numHands: 2, baseOptions: { delegate,
+    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" } });
+  const cpuLandmarker = () => mp.HandLandmarker.createFromOptions(files, opts("CPU"));
   async function begin() {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "NoMediaDevices" });
+    // ask for the camera first: the permission prompt shows at once, and a busy camera fails before the model download
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }); }
+    catch (e) { if (e.name !== "OverconstrainedError") throw e; stream = await navigator.mediaDevices.getUserMedia({ video: true }); }
     status.textContent = "Loading the hand model…";
     if (!landmarker) {
-      const mp = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs");
-      const files = await mp.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm");
-      const opts = (delegate) => ({ runningMode: "VIDEO", numHands: 2, baseOptions: { delegate,
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" } });
-      // the GPU (WebGL) is several times faster; fall back to the CPU where WebGL is missing
-      landmarker = await mp.HandLandmarker.createFromOptions(files, opts("GPU")).catch(() => mp.HandLandmarker.createFromOptions(files, opts("CPU")));
+      try {
+        mp = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs");
+        files = await mp.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm");
+        // the GPU (WebGL) is several times faster; fall back to the CPU where WebGL is missing
+        landmarker = await mp.HandLandmarker.createFromOptions(files, opts("GPU")).then((l) => { onGpu = true; return l; }, cpuLandmarker);
+      } catch (e) { throw Object.assign(e, { name: "ModelError" }); }
     }
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: { ideal: 60 } } });
     video.srcObject = stream;
     await video.play();
     button.textContent = "Turn off the camera"; status.textContent = "Show your hand to the camera.";
@@ -161,7 +173,17 @@ function start() {
     if (video.currentTime === lastT) return;   // same camera frame as last time: nothing new to detect
     lastT = video.currentTime;
     const now = performance.now();
-    const hands = landmarker.detectForVideo(video, now).landmarks;
+    let hands;
+    try { hands = landmarker.detectForVideo(video, now).landmarks; }
+    catch (e) {
+      cancelAnimationFrame(raf);
+      if (!onGpu) return stop("Hand tracking failed in this browser.");
+      // some GPUs load the model but fail on the first frame: carry on with the CPU
+      console.warn("Sense: GPU tracking failed, using the CPU", e);
+      onGpu = false; landmarker.close?.(); landmarker = null;
+      cpuLandmarker().then((l) => { landmarker = l; lastT = -1; loop(); }, () => stop("Hand tracking failed in this browser."));
+      return;
+    }
     frames++;
     if (now - fpsAt > 1000) { $("#fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
     const poses = hands.map(classify);
@@ -182,7 +204,7 @@ function start() {
     if (stream) return stop();
     if (busy) return;
     busy = true;
-    try { await begin(); } catch (e) { stop(e.name === "NotAllowedError" ? "No camera permission." : "The camera could not be used in this browser."); }
+    try { await begin(); } catch (e) { console.warn("Sense:", e); stop(CAMERA_ERRORS[e.name] || "The camera could not be used in this browser."); }
     busy = false;
   });
   $("#camStart").addEventListener("click", () => button.click());

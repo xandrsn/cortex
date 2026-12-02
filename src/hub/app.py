@@ -641,7 +641,7 @@ class Assistant:
         """Send or reply (the user does not want confirmations): it is done and reported in the panel."""
         try:
             said = await asyncio.to_thread(fn, *args)
-            await self.broadcast({"type": "notice", "text": "✉️ " + said})
+            await self.broadcast({"type": "notice", "text": said})
             self.spawn(self.check_mail())
         except Exception as e:
             log.warning("Mail: %s", e)
@@ -674,7 +674,7 @@ class Assistant:
         return True
 
     async def morning_context(self) -> str:
-        """What is needed for the morning summary (🌅 button or «resumen matinal»); Claude decides what to report."""
+        """What is needed for the morning summary (sunrise button or «resumen matinal»); Claude decides what to report."""
         now = datetime.now()
         parts = []
         if self.mail.configured:
@@ -1075,7 +1075,7 @@ class Assistant:
         for raw in SAVE_WEB_TAG.findall(reply):
             name, _, url = (x.strip() for x in raw.partition("|"))
             said = await asyncio.to_thread(save_web, name, url or None, self.web)
-            await self.broadcast({"type": "notice", "text": "🎬 " + said})
+            await self.broadcast({"type": "notice", "text": said})
         for name in VOICE_TAG.findall(reply):
             set_voice(name.strip())
         for raw in MAIL_SEND_TAG.findall(reply):

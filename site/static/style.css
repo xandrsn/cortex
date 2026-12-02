@@ -1053,3 +1053,15 @@ body.editing .grid-stack-item:focus-visible .card { outline: 2px solid var(--acc
 .desk-form .input { flex: 1; min-width: 0; }
 .script-out { margin: 8px 0 0; max-height: 40%; overflow: auto; padding: 8px 10px; border-radius: var(--r-ctl); background: rgba(var(--wash), .12);
   font: .76rem/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+
+/* ---------- icons instead of emoji ---------- */
+.bubble svg { width: 19px; height: 19px; color: var(--hue); stroke-width: 2; }
+.focus .card .bubble svg { width: 24px; height: 24px; }
+.brand { width: 30px; height: 30px; color: var(--accent); align-self: center; filter: drop-shadow(0 1px 6px color-mix(in srgb, var(--accent) 35%, transparent)); }
+.top .chip { display: inline-flex; align-items: center; gap: 6px; }
+.top .chip svg { width: 18px; height: 18px; }
+.chip.meter-chip svg { width: 17px; height: 17px; }
+.ok-tick { width: 15px; height: 15px; color: #30a46c; stroke-width: 2.4; margin-left: 4px; vertical-align: -2px; }
+svg.grp { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; color: var(--muted); }
+.mr-file svg { width: 15px; height: 15px; }
+.wa-list button svg { width: 17px; height: 17px; }

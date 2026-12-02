@@ -19,12 +19,12 @@ const WIDGETS = {
 };
 // icon and colour of each card (the colour tints the icon bubble and the background)
 const LOOK = {
-  today: ["📅", "#3b82f6"], tasks: ["✅", "#8b5cf6"], avisos: ["🔔", "#ec4899"],
-  betis: ["⚽", "#0b8f55"], gym: ["💪", "#f97316"], meals: ["🍽️", "#ef4444"], money: ["💶", "#14b8a6"],
-  gestures: ["👋", "#a855f7"], status: ["🩺", "#64748b"],
-  search: ["🎬", "#dc2626"], timers: ["⏱️", "#eab308"], compra: ["🛒", "#84cc16"], devices: ["🔊", "#6366f1"],
-  mail: ["✉️", "#0284c7"], whatsapp: ["💬", "#16a34a"],
-  news: ["📰", "#f43f5e"], github: ["🐙", "#64748b"], links: ["🔗", "#0ea5e9"], scripts: ["⚡", "#f59e0b"],
+  today: ["calendar", "#3b82f6"], tasks: ["tasks", "#8b5cf6"], avisos: ["bell", "#ec4899"],
+  betis: ["ball", "#0b8f55"], gym: ["dumbbell", "#f97316"], meals: ["meal", "#ef4444"], money: ["coin", "#14b8a6"],
+  gestures: ["hand", "#a855f7"], status: ["pulse", "#64748b"],
+  search: ["video", "#dc2626"], timers: ["timer", "#eab308"], compra: ["cart", "#84cc16"], devices: ["vol", "#6366f1"],
+  mail: ["mail", "#0284c7"], whatsapp: ["chat", "#16a34a"],
+  news: ["news", "#f43f5e"], github: ["branch", "#64748b"], links: ["link", "#0ea5e9"], scripts: ["bolt", "#f59e0b"],
 };
 // the smallest size each card still works at, [w, h] (Sidecar's minW/minH); the rest 2 × 2
 const MIN = { today: [2, 3], tasks: [3, 3], betis: [3, 2], mail: [3, 2], whatsapp: [3, 2], search: [3, 3],
@@ -137,12 +137,12 @@ function makeItem(item) {
   const content = document.createElement("div");
   content.className = "grid-stack-item-content";
   content.append(tpl.content.cloneNode(true));
-  const [icon, hue] = LOOK[item.id] || ["•", "#64748b"];
+  const [icon, hue] = LOOK[item.id] || ["spark", "#64748b"];
   const card = content.querySelector(".card");
   card.dataset.w = item.id;
   card.style.setProperty("--hue", hue);
   const h2 = card.querySelector(".card-head h2");
-  if (h2) h2.insertAdjacentHTML("afterbegin", `<span class="bubble">${icon}</span>`);
+  if (h2) h2.insertAdjacentHTML("afterbegin", `<span class="bubble"><svg><use href="#i-${icon}"/></svg></span>`);
   el.append(content);
   return el;
 }
@@ -219,7 +219,7 @@ async function watchBattery() {
     const show = () => {
       const chip = $("#batteryChip");
       chip.hidden = false;
-      chip.textContent = `${b.charging ? "⚡" : "🔋"} ${Math.round(b.level * 100)}%`;
+      chip.innerHTML = `<svg><use href="#i-${b.charging ? "bolt" : "battery"}"/></svg><b>${Math.round(b.level * 100)}%</b>`;
       chip.classList.toggle("low", !b.charging && b.level < 0.2);
     };
     show();
@@ -231,7 +231,7 @@ function renderCredits(u) {
   const chip = $("#creditsChip");
   if (!chip || !u || u.left == null) return;
   chip.hidden = false;
-  chip.textContent = `✦ ${Math.round(u.left)}%`;
+  chip.innerHTML = `<svg><use href="#i-spark"/></svg><b>${Math.round(u.left)}%</b>`;
   chip.title = `Claude: ${Math.round(u.left)}% of the session left` + (u.resets ? ` · resets ${u.resets}` : "");
   chip.classList.toggle("low", u.left < 15);
 }
@@ -891,7 +891,7 @@ function renderTasks(tasks) {
         <button class="icon-btn sm" data-task-act="edit" title="Edit"><svg><use href="#i-pencil"/></svg></button>
         <button class="icon-btn sm" data-task-act="delete" title="Remove"><svg><use href="#i-trash"/></svg></button>
       </span>
-    </li>`).join("") || `<li class="empty">Nothing pending 🎉</li>`;
+    </li>`).join("") || `<li class="empty">Nothing pending</li>`;
 }
 
 function taskForm(t = {}) {
@@ -1125,6 +1125,7 @@ async function loadMail() {
   try { last.mail = await (await fetch("/api/mail")).json(); renderMail(last.mail); } catch {}
 }
 
+const TICK = `<svg class="ok-tick"><use href="#i-check"/></svg>`;
 let mailLogin = false;   // accounts form open
 const MAIL_DEFAULT = {};   // no default addresses: the user types their own
 let mailOpen = null;   // mail open in the reader (full-size card)
@@ -1173,8 +1174,8 @@ async function openMail(id) {
   const part = (f, dl) => `/api/mail/part?id=${encodeURIComponent(id)}&n=${f.n}${dl ? "&dl=1" : ""}`;
   setHTML("#mrFiles", r.files.map(f => f.type.startsWith("image/") && f.type !== "image/svg+xml"
     ? `<a class="mr-file mr-img" href="${part(f, 1)}" download="${esc(f.name)}" title="Download ${esc(f.name)}">
-         <img src="${part(f)}" alt="" data-zoom="${part(f)}"><span>${esc(f.name)}</span><small>${KB(f.size)} ⬇</small></a>`
-    : `<a class="mr-file" href="${part(f, 1)}" download="${esc(f.name)}" title="Download">📎 <span>${esc(f.name)}</span><small>${KB(f.size)} ⬇</small></a>`).join(""));
+         <img src="${part(f)}" alt="" data-zoom="${part(f)}"><span>${esc(f.name)}</span><small>${KB(f.size)}</small><svg><use href="#i-download"/></svg></a>`
+    : `<a class="mr-file" href="${part(f, 1)}" download="${esc(f.name)}" title="Download"><svg><use href="#i-clip"/></svg><span>${esc(f.name)}</span><small>${KB(f.size)}</small><svg><use href="#i-download"/></svg></a>`).join(""));
   document.querySelectorAll("#mrFiles img[data-zoom]").forEach(i => i.onclick = e => { e.preventDefault(); waZoom(i.dataset.zoom); });
 }
 
@@ -1185,7 +1186,7 @@ function renderMailLogin(m) {
     <p>Once per account: <b>1</b> create an app password in Google (two-step verification is required),
       <b>2</b> paste the 16 letters here and press Connect.</p>
     ${slots.map(s => `<form class="ml-row" data-slot="${s.slot}" autocomplete="off">
-      <span class="ml-label">${s.label === "principal" ? "Primary" : "Secondary"} ${s.ok ? "✅" : ""}</span>
+      <span class="ml-label">${s.label === "principal" ? "Primary" : "Secondary"}${s.ok ? TICK : ""}</span>
       <input class="input" name="user" value="${esc(s.user || MAIL_DEFAULT[s.slot] || "")}" placeholder="you@gmail.com">
       <a class="text-btn" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">1 · Create password</a>
       <input class="input" name="password" type="password" placeholder="${s.ok ? "Connected · paste another to change it" : "2 · Paste the 16 letters"}">
@@ -1203,9 +1204,9 @@ function renderMailLogin(m) {
         body: JSON.stringify({ slot: f.dataset.slot, user: f.user.value, password: f.password.value }) })).json();
     } catch { r = { ok: false, error: "Cortex is not responding." }; }
     msg.className = "ml-msg " + (r.ok ? "ok" : "bad");
-    msg.textContent = r.ok ? "Connected ✅" : r.error;
+    msg.textContent = r.ok ? "Connected" : r.error;
     if (r.ok && !(r.slots || []).some(s => !s.ok)) mailLogin = false;   // both fine: the mail shows on the next refresh
-    if (r.ok) { f.password.value = ""; last.mail = r; f.querySelector(".ml-label").textContent = f.querySelector(".ml-label").textContent.replace(" ✅", "") + " ✅"; }
+    if (r.ok) { f.password.value = ""; last.mail = r; const l = f.querySelector(".ml-label"); if (!l.querySelector(".ok-tick")) l.insertAdjacentHTML("beforeend", TICK); }
   });
 }
 
@@ -1407,7 +1408,7 @@ function renderWhatsApp(m) {
                  : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
   };
   setHTML("#waList", m.chats.map(c => `<li data-chat="${esc(c.jid)}" class="${c.mine ? "mine" : "theirs"}${c.muted ? " muted" : ""}">
-      <div><b>${c.group ? "👥 " : ""}${esc(c.name)}${c.real !== c.name ? ` <em>${esc(c.real)}</em>` : ""}</b>
+      <div><b>${c.group ? `<svg class="grp"><use href="#i-users"/></svg>` : ""}${esc(c.name)}${c.real !== c.name ? ` <em>${esc(c.real)}</em>` : ""}</b>
       <span>${c.mine ? "You: " : c.from ? esc(c.from) + ": " : ""}${esc(c.text)}</span></div>
       <small>${esc(waWhen(c.time))}</small>
       ${waBell(c)}</li>`).join("") || `<li class="setup">Syncing chats…</li>`);
@@ -1416,12 +1417,12 @@ function renderWhatsApp(m) {
 // bell: notifies / muted
 function waBell(c) {
   return `<button class="wa-bell" data-mute="${esc(c.jid)}" data-name="${esc(c.real || c.name)}" data-muted="${c.muted ? 1 : 0}"
-    title="${c.muted ? "Muted: no notifications. Tap to turn them on" : "Notifies. Tap to mute"}">${c.muted ? "🔕" : "🔔"}</button>`;
+    title="${c.muted ? "Muted: no notifications. Tap to turn them on" : "Notifies. Tap to mute"}"><svg><use href="#i-${c.muted ? "bell-off" : "bell"}"/></svg></button>`;
 }
 async function waToggleMute(b) {
   const muted = b.dataset.muted !== "1";
   b.dataset.muted = muted ? 1 : 0;
-  b.textContent = muted ? "🔕" : "🔔";
+  b.innerHTML = `<svg><use href="#i-${muted ? "bell-off" : "bell"}"/></svg>`;
   b.closest("li")?.classList.toggle("muted", muted);
   await fetch("/api/whatsapp/mute", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jid: b.dataset.mute, name: b.dataset.name, muted }) });
@@ -1481,7 +1482,7 @@ function waBody(m) {
 }
 
 function waGone(el) {
-  const what = el.tagName === "AUDIO" ? "🎤 Voice note" : el.classList.contains("wa-sticker") ? "Sticker" : "📷 Photo";
+  const what = el.tagName === "AUDIO" ? "Voice note" : el.classList.contains("wa-sticker") ? "Sticker" : "Photo";
   el.replaceWith(Object.assign(document.createElement("p"), { className: "wa-gone", textContent: `${what} (WhatsApp no longer has it)` }));
 }
 
@@ -1503,7 +1504,7 @@ async function refreshWaChat(first) {
   let c;
   try { c = await (await fetch(`/api/whatsapp/chat?jid=${encodeURIComponent(waOpen)}`)).json(); } catch { return; }
   const name = $("#waName");
-  name.textContent = (c.group ? "👥 " : "") + c.name;
+  name.textContent = c.name;
   name.dataset.real = c.real;
   if (first) setHTML("#waBellBox", waBell(c));
   if (first) $("#waMote").value = c.name !== c.real ? c.name : "";
@@ -1537,7 +1538,7 @@ async function refreshWaChat(first) {
 // ---------- quiet mode ----------
 function renderQuiet(on) {
   const chip = $("#quietChip");
-  chip.textContent = on ? "🔕 Quiet" : "🔔";
+  chip.innerHTML = on ? `<svg><use href="#i-bell-off"/></svg>Quiet` : `<svg><use href="#i-bell"/></svg>`;
   chip.classList.toggle("on", !!on);
 }
 
